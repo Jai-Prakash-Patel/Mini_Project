@@ -1,15 +1,12 @@
 import { NavLink } from "@/components/NavLink";
-import { Home, LayoutDashboard, Calculator, Calendar, BarChart3, History, Settings } from "lucide-react";
+import { Home, Target, Calendar, Settings as SettingsIcon } from "lucide-react";
 
 const Navigation = () => {
   const navItems = [
     { to: "/", label: "Home", icon: Home },
-    { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/calculator", label: "Calculator", icon: Calculator },
-    { to: "/daily", label: "Daily Attendance", icon: Calendar },
-    { to: "/graphs", label: "Graphs", icon: BarChart3 },
-    { to: "/history", label: "History", icon: History },
-    { to: "/settings", label: "Settings", icon: Settings },
+    { to: "/holiday-planner", label: "Holiday Planner", icon: Calendar },
+    { to: "/target-achievement", label: "Target Achievement", icon: Target },
+    { to: "/settings", label: "Settings", icon: SettingsIcon },
   ];
 
   return (

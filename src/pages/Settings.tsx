@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Trash2, Save } from "lucide-react";
 
 const Settings = () => {
-  const { attendance, updateAttendance, clearHistory } = useAttendance();
+  const { attendance, updateAttendance, resetAttendance, getCurrentPercentage } = useAttendance();
   const [targetPercentage, setTargetPercentage] = useState(attendance.targetPercentage.toString());
 
   const saveTarget = () => {
@@ -23,15 +23,12 @@ const Settings = () => {
 
   const handleResetData = () => {
     if (window.confirm("Are you sure you want to reset all attendance data? This action cannot be undone.")) {
-      updateAttendance({
-        totalClasses: 0,
-        presentClasses: 0,
-        absentClasses: 0,
-      });
-      clearHistory();
+      resetAttendance();
       toast.success("All data has been reset");
     }
   };
+
+  const currentPercentage = getCurrentPercentage();
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-3xl">
@@ -81,19 +78,19 @@ const Settings = () => {
                 <span className="font-bold">{attendance.totalClasses}</span>
               </div>
               <div className="flex justify-between p-3 bg-secondary rounded-lg">
-                <span className="font-medium">Present</span>
-                <span className="font-bold text-accent">{attendance.presentClasses}</span>
+                <span className="font-medium">Classes Attended</span>
+                <span className="font-bold text-accent">{attendance.attendedClasses}</span>
               </div>
               <div className="flex justify-between p-3 bg-secondary rounded-lg">
-                <span className="font-medium">Absent</span>
-                <span className="font-bold text-destructive">{attendance.absentClasses}</span>
+                <span className="font-medium">Classes Missed</span>
+                <span className="font-bold text-destructive">
+                  {attendance.totalClasses - attendance.attendedClasses}
+                </span>
               </div>
               <div className="flex justify-between p-3 bg-gradient-primary text-primary-foreground rounded-lg">
                 <span className="font-medium">Current Percentage</span>
                 <span className="font-bold">
-                  {attendance.totalClasses > 0
-                    ? Math.round((attendance.presentClasses / attendance.totalClasses) * 100)
-                    : 0}%
+                  {currentPercentage.toFixed(2)}%
                 </span>
               </div>
             </div>

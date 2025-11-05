@@ -2,25 +2,29 @@ import { useState, useEffect } from "react";
 
 interface AttendanceData {
   totalClasses: number;
-  presentClasses: number;
-  absentClasses: number;
+  attendedClasses: number;
   targetPercentage: number;
 }
 
-interface HistoryEntry {
-  date: string;
-  total: number;
-  present: number;
-  absent: number;
+interface HolidayImpact {
+  day: number;
+  percentage: number;
+  decrement: number;
+  totalClasses: number;
+}
+
+interface TargetCalculation {
+  isAboveTarget: boolean;
+  classesDifference: number;
+  daysEstimate: number;
+  resultingPercentage: number;
 }
 
 const STORAGE_KEY = "attendance-data";
-const HISTORY_KEY = "attendance-history";
 
 const defaultData: AttendanceData = {
   totalClasses: 0,
-  presentClasses: 0,
-  absentClasses: 0,
+  attendedClasses: 0,
   targetPercentage: 75,
 };
 
@@ -30,46 +34,100 @@ export const useAttendance = () => {
     return saved ? JSON.parse(saved) : defaultData;
   });
 
-  const [history, setHistory] = useState<HistoryEntry[]>(() => {
-    const saved = localStorage.getItem(HISTORY_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(attendance));
   }, [attendance]);
 
-  useEffect(() => {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-  }, [history]);
-
   const updateAttendance = (updates: Partial<AttendanceData>) => {
-    setAttendance(prev => {
-      const newData = { ...prev, ...updates };
-      
-      // Add to history if total classes changed
-      if (updates.totalClasses !== undefined && updates.totalClasses !== prev.totalClasses) {
-        const newEntry: HistoryEntry = {
-          date: new Date().toLocaleDateString(),
-          total: newData.totalClasses,
-          present: newData.presentClasses,
-          absent: newData.absentClasses,
-        };
-        setHistory(prevHistory => [...prevHistory, newEntry]);
-      }
-      
-      return newData;
-    });
+    setAttendance(prev => ({ ...prev, ...updates }));
   };
 
-  const clearHistory = () => {
-    setHistory([]);
+  const getCurrentPercentage = () => {
+    if (attendance.totalClasses === 0) return 0;
+    return (attendance.attendedClasses / attendance.totalClasses) * 100;
+  };
+
+  const calculateHolidayImpact = (futureHolidays: number, classesPerDay: number): HolidayImpact[] => {
+    const results: HolidayImpact[] = [];
+    let previousPercentage = getCurrentPercentage();
+
+    for (let day = 1; day <= futureHolidays; day++) {
+      const newTotal = attendance.totalClasses + (classesPerDay * day);
+      const newPercentage = (attendance.attendedClasses / newTotal) * 100;
+      const decrement = previousPercentage - newPercentage;
+
+      results.push({
+        day,
+        percentage: newPercentage,
+        decrement,
+        totalClasses: newTotal,
+      });
+
+      previousPercentage = newPercentage;
+    }
+
+    return results;
+  };
+
+  const calculateTargetAchievement = (targetPercentage: number, classesPerDay: number): TargetCalculation => {
+    const currentPercentage = getCurrentPercentage();
+    const isAboveTarget = currentPercentage >= targetPercentage;
+
+    if (isAboveTarget) {
+      // Calculate how many classes can be skipped
+      let classesCanSkip = 0;
+      let futureClasses = 0;
+      
+      while (true) {
+        const newTotal = attendance.totalClasses + futureClasses;
+        const newAttended = attendance.attendedClasses;
+        const newPercentage = (newAttended / newTotal) * 100;
+        
+        if (newPercentage < targetPercentage) break;
+        
+        classesCanSkip = futureClasses;
+        futureClasses++;
+      }
+
+      return {
+        isAboveTarget: true,
+        classesDifference: classesCanSkip,
+        daysEstimate: Math.floor(classesCanSkip / classesPerDay),
+        resultingPercentage: (attendance.attendedClasses / (attendance.totalClasses + classesCanSkip)) * 100,
+      };
+    } else {
+      // Calculate how many classes need to attend
+      let classesNeeded = 0;
+      
+      while (true) {
+        const newTotal = attendance.totalClasses + classesNeeded;
+        const newAttended = attendance.attendedClasses + classesNeeded;
+        const newPercentage = (newAttended / newTotal) * 100;
+        
+        if (newPercentage >= targetPercentage) break;
+        
+        classesNeeded++;
+      }
+
+      return {
+        isAboveTarget: false,
+        classesDifference: classesNeeded,
+        daysEstimate: Math.ceil(classesNeeded / classesPerDay),
+        resultingPercentage: ((attendance.attendedClasses + classesNeeded) / (attendance.totalClasses + classesNeeded)) * 100,
+      };
+    }
+  };
+
+  const resetAttendance = () => {
+    setAttendance(defaultData);
   };
 
   return {
     attendance,
-    history,
     updateAttendance,
-    clearHistory,
+    getCurrentPercentage,
+    calculateHolidayImpact,
+    calculateTargetAchievement,
+    resetAttendance,
   };
 };
